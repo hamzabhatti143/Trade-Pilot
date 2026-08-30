@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+:root {
+  --background: #0b0f17;
+  --foreground: #e5e9f0;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+}
+
+html,
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial,
+    sans-serif;
+}
+
+/* thin dark scrollbars for the audit timeline / scrollable panels */
+.tp-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+.tp-scroll::-webkit-scrollbar-thumb {
+  background: #26304a;
+  border-radius: 9999px;
+}
+.tp-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}

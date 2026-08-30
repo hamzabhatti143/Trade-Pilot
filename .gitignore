@@ -1,0 +1,39 @@
+# ---- Secrets / environment (NEVER commit) ----
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# ---- Databases / local data ----
+*.db
+*.sqlite3
+backend/tradepilot.db
+
+# ---- Node / Next.js ----
+node_modules/
+.next/
+out/
+npm-debug.log*
+yarn-error.log*
+
+# ---- Cloned dependency (re-cloned during setup) & CLI binary ----
+alpaca-mcp-server/
+bin/
+
+# ---- Editor / OS / tooling ----
+.claude/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

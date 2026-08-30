@@ -1,0 +1,23 @@
+# TradePilot AI — backend dependencies
+# Install with:  python -m pip install -r requirements.txt
+
+# Web framework / server
+fastapi==0.141.1
+uvicorn==0.52.4
+
+# Config / environment
+python-dotenv==1.2.3
+
+# Database
+sqlalchemy==2.0.52
+psycopg2-binary==2.9.12
+
+# LLM layer: OpenAI Agents SDK (+ MCP for the Alpaca tool server)
+openai-agents==0.22.0
+mcp==2.1.1
+
+# HTTP client (Alpaca market-data REST calls in backtest.py)
+httpx==0.28.1
+
+# Testing
+pytest==9.1.1
