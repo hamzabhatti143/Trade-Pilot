@@ -229,10 +229,12 @@ def evaluate_trade(
 
     # --- 4. Duplicate-order protection -------------------------------------
     for order in ctx.open_orders:
-        if _orders_match(order, symbol, side, float(quantity), float(price)):
+        o_symbol = str(order.get("symbol", "")).upper()
+        o_side = str(order.get("side", "")).lower()
+        if o_symbol == symbol and o_side in ("buy", "sell") and o_side != side:
             return _reject(
-                f"Duplicate order already open: {side} {quantity} {symbol} @ {price}",
-                "duplicate_order",
+                f"Cannot {side} {symbol}: an open {o_side} order already exists for this symbol",
+                "conflicting_order_direction",
             )
 
     # --- 5. Max trades per day ---------------------------------------------

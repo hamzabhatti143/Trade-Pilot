@@ -75,21 +75,33 @@ def build_order_command(
     quantity: int,
     stop_loss: float,
     take_profit: float,
+    limit_price: Optional[float] = None,
 ) -> list[str]:
-    """Construct the `alpaca order submit` bracket-order command (paper mode)."""
+    """Construct the `alpaca order submit` bracket-order command (paper mode).
+
+    Uses a marketable LIMIT entry instead of a MARKET entry when a live price
+    is available: Alpaca rejects market orders outside regular trading hours,
+    whereas a limit order is accepted and queued for the next session — same
+    fix already applied to options in build_option_order_command.
+    """
     cmd = [
         _alpaca_cli_path(),
-        "order",
-        "submit",
+        "order", "submit",
         "--symbol", symbol,
         "--qty", str(quantity),
         "--side", side,
-        "--type", "market",
         "--order-class", "bracket",
         "--time-in-force", "gtc",
         "--take-profit", str(take_profit),
         "--stop-loss", str(stop_loss),
     ]
+    if limit_price and limit_price > 0:
+        # Small buffer through the live price so it fills immediately during
+        # market hours, and queues correctly (instead of erroring) after hours.
+        buffered = limit_price * 1.002 if side == "buy" else limit_price * 0.998
+        cmd += ["--type", "limit", "--limit-price", f"{buffered:.2f}"]
+    else:
+        cmd += ["--type", "market"]
     profile = os.getenv("ALPACA_PROFILE")
     if profile:
         cmd += ["--profile", profile]
@@ -102,6 +114,7 @@ def execute_trade(
     quantity: int,
     stop_loss: float,
     take_profit: float,
+    limit_price: Optional[float] = None,
 ) -> tuple[str, str, Optional[str]]:
     """Submit a bracket order via the Alpaca CLI.
 
@@ -110,7 +123,7 @@ def execute_trade(
       detail   -> raw CLI output (order JSON on success, error text otherwise)
       order_id -> the order id on success, else None
     """
-    cmd = build_order_command(symbol, side, quantity, stop_loss, take_profit)
+    cmd = build_order_command(symbol, side, quantity, stop_loss, take_profit, limit_price)
     logger.info("Executing: %s", " ".join(cmd))
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
@@ -255,9 +268,23 @@ def _live_bracket(
     if side == "buy":
         return round(price, 2), round(price * (1 - sl_pct), 2), round(price * (1 + tp_pct), 2)
     return round(price, 2), round(price * (1 + sl_pct), 2), round(price * (1 - tp_pct), 2)
+def _fetch_open_orders() -> list[dict]:
+    """Fetch currently open orders from Alpaca via the CLI (read-only)."""
+    cmd = [_alpaca_cli_path(), "order", "list", "--status", "open"]
+    profile = os.getenv("ALPACA_PROFILE")
+    if profile:
+        cmd += ["--profile", profile]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        output = (proc.stdout or "").strip()
+        orders = json.loads(output)
+        if isinstance(orders, list):
+            return orders
+    except Exception as exc:
+        logger.info("could not fetch open orders: %s", exc)
+    return []
 
-
-def _account_context(account_info: dict, trades_today: int) -> AccountContext:
+def _account_context(account_info: dict, trades_today: int, open_orders: Optional[list] = None) -> AccountContext:
     positions = {}
     for pos in account_info.get("positions", []) or []:
         sym = str(pos.get("symbol", "")).upper()
@@ -266,7 +293,7 @@ def _account_context(account_info: dict, trades_today: int) -> AccountContext:
     return AccountContext(
         equity=float(account_info.get("equity", 0.0) or 0.0),
         positions=positions,
-        open_orders=[],
+        open_orders=open_orders or [],
         trades_today=trades_today,
         daily_pnl=float(account_info.get("daily_pnl", 0.0) or 0.0),
     )
@@ -280,7 +307,7 @@ def _new_log(session, **fields) -> DecisionLog:
 
 
 def _process_option(session, symbol, proposal, base_fields, account_info,
-                    config, human_approval, trades_today, results) -> int:
+                    config, human_approval, trades_today, results, open_orders) -> int:
     """Options branch: build a long call/put from the directional view, size it,
     run the risk engine, then execute (or park for approval) and log."""
     equity = float(account_info.get("equity", 0.0) or 0.0)
@@ -334,7 +361,7 @@ def _process_option(session, symbol, proposal, base_fields, account_info,
         "symbol": opt["occ_symbol"], "side": "buy", "quantity": contracts,
         "price": opt["cost_per_contract"], "stop_loss": None, "take_profit": None,
     }
-    ctx = _account_context(account_info, trades_today)
+    ctx = _account_context(account_info, trades_today, open_orders)
     decision = evaluate_trade(risk_proposal, ctx, _options_risk_config(config))
 
     if decision.decision != APPROVE:
@@ -408,7 +435,8 @@ def run_pipeline(
 
     # Track trades placed/approved during this run so the per-day cap is honored.
     trades_today = int(account_info.get("trades_today", 0) or 0)
-
+    trades_today = int(account_info.get("trades_today", 0) or 0)
+    open_orders = _fetch_open_orders()
     with SessionLocal() as session:
         for raw_symbol in watchlist:
             symbol = str(raw_symbol).strip().upper()
@@ -451,7 +479,7 @@ def run_pipeline(
             if mode == "options":
                 trades_today = _process_option(
                     session, symbol, proposal, base_fields, account_info,
-                    config, human_approval, trades_today, results,
+                    config, human_approval, trades_today, results, open_orders,
                 )
                 continue
 
@@ -480,7 +508,7 @@ def run_pipeline(
                 "stop_loss": proposal.get("stop_loss"),
                 "take_profit": proposal.get("take_profit"),
             }
-            ctx = _account_context(account_info, trades_today)
+            ctx = _account_context(account_info, trades_today, open_orders)
             decision = evaluate_trade(risk_proposal, ctx, config)
 
             if decision.decision != APPROVE:
@@ -537,6 +565,7 @@ def run_pipeline(
             status, detail, order_id = execute_trade(
                 symbol, side, base_fields["suggested_quantity"],
                 base_fields["stop_loss"], base_fields["take_profit"],
+                limit_price=live_price,
             )
             row = _new_log(
                 session,
@@ -598,6 +627,7 @@ def approve_pending(pending_id: int, note: str = "") -> dict:
                 exec_sl, exec_tp = pending.stop_loss, pending.take_profit
             status, detail, order_id = execute_trade(
                 pending.symbol, side, pending.suggested_quantity, exec_sl, exec_tp,
+                limit_price=live_price,
             )
         pending.status = "APPROVED"
         pending.resolved_at = datetime.now(timezone.utc)
