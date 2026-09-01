@@ -48,9 +48,22 @@ logger = logging.getLogger("tradepilot.api")
 
 app = FastAPI(title="TradePilot AI", version="0.1.0")
 
+# Allowed browser origins. Local dev + the deployed Vercel frontend by default;
+# any *.vercel.app preview is matched by regex. Override/extend the explicit list
+# with FRONTEND_ORIGINS (comma-separated) without a code change.
+_DEFAULT_ORIGINS = [
+    "http://localhost:3000",
+    "http://localhost:3001",
+    "https://trade-pilot-ai-navy.vercel.app",
+]
+_extra_origins = [
+    o.strip() for o in os.getenv("FRONTEND_ORIGINS", "").split(",") if o.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://localhost:3001"],
+    allow_origins=_DEFAULT_ORIGINS + _extra_origins,
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -151,6 +164,29 @@ def get_account_info() -> dict:
 # --- Endpoints -------------------------------------------------------------
 
 
+def _live_account_info() -> Optional[dict]:
+    """Shape the real paper account for the orchestrator's risk sizing.
+
+    Returns None when the account can't be read, so the orchestrator falls back
+    to its demo default instead of sizing against a zero-equity account.
+    """
+    acct = get_account_info()
+    if not acct.get("available"):
+        return None
+    equity = acct.get("equity")
+    if not isinstance(equity, (int, float)) or equity <= 0:
+        return None
+    return {
+        "equity": float(equity),
+        "cash": float(acct.get("cash") or 0.0),
+        "buying_power": float(acct.get("buying_power") or 0.0),
+        "positions": acct.get("positions") or [],
+        "daily_pnl": 0.0,
+        "trades_today": 0,
+        "paper": True,
+    }
+
+
 @app.get("/watchlist")
 def get_watchlist() -> dict:
     return {"symbols": load_watchlist()}
@@ -169,11 +205,19 @@ def scan_watchlist(
     mode: str = Query("stock", pattern="^(stock|options)$"),
 ) -> dict:
     symbols = load_watchlist()
-    results = run_pipeline(symbols, human_approval=human_approval, mode=mode)
+    # Size trades against the REAL paper account (equity / buying power /
+    # positions) rather than the orchestrator's hardcoded demo default — so the
+    # risk engine can't approve an order the account can't actually afford
+    # (which otherwise surfaces as Alpaca's 403 "insufficient buying power").
+    account_info = _live_account_info()
+    results = run_pipeline(
+        symbols, human_approval=human_approval, mode=mode, account_info=account_info
+    )
     return {
         "watchlist": symbols,
         "human_approval": human_approval,
         "mode": mode,
+        "account_equity": (account_info or {}).get("equity"),
         "count": len(results),
         "results": results,
     }
@@ -226,6 +270,69 @@ def approvals_reject(approval_id: int, note: str = Query("")) -> dict:
 @app.get("/account")
 def account() -> dict:
     return get_account_info()
+
+
+@app.get("/portfolio/history")
+def portfolio_history(
+    period: str = Query("1M", pattern="^(1D|1W|1M|3M|6M|1A|all)$"),
+    timeframe: str = Query("1D", pattern="^(1Min|5Min|15Min|1H|1D)$"),
+) -> dict:
+    """Equity-over-time for the paper account (Alpaca portfolio history, read-only).
+
+    Returns {available, base_value, points:[{t, equity, pnl}]} so the dashboard
+    can draw an equity curve. Degrades to {available:false} on any failure.
+    """
+    key = os.getenv("ALPACA_API_KEY")
+    secret = os.getenv("ALPACA_SECRET_KEY")
+    if not key or not secret:
+        return {"available": False, "error": "no Alpaca credentials", "points": []}
+    try:
+        import httpx
+        from datetime import datetime, timezone
+
+        url = "https://paper-api.alpaca.markets/v2/account/portfolio/history"
+        headers = {"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret}
+        params = {"period": period, "timeframe": timeframe, "intraday_reporting": "market_hours"}
+        with httpx.Client(timeout=20) as client:
+            resp = client.get(url, headers=headers, params=params)
+            resp.raise_for_status()
+            data = resp.json()
+    except Exception as exc:
+        logger.info("portfolio history unavailable: %s", exc)
+        return {"available": False, "error": str(exc), "points": []}
+
+    ts = data.get("timestamp") or []
+    eq = data.get("equity") or []
+    pl = data.get("profit_loss") or []
+    intraday = timeframe.endswith("Min") or timeframe.endswith("H")
+
+    # Trim the leading run of zero-equity samples (before the account was
+    # funded) so the curve starts at the first real balance instead of a flat 0.
+    first = next((i for i, v in enumerate(eq) if v not in (None, 0, 0.0)), 0)
+
+    points = []
+    for i in range(first, len(ts)):
+        t = ts[i]
+        equity = eq[i] if i < len(eq) else None
+        if equity is None:
+            continue
+        try:
+            dt = datetime.fromtimestamp(int(t), tz=timezone.utc)
+            label = dt.strftime("%Y-%m-%d %H:%M" if intraday else "%Y-%m-%d")
+        except (TypeError, ValueError, OSError):
+            label = str(t)
+        points.append({
+            "t": label,
+            "equity": float(equity),
+            "pnl": float(pl[i]) if i < len(pl) and pl[i] is not None else None,
+        })
+    return {
+        "available": True,
+        "base_value": data.get("base_value"),
+        "period": period,
+        "timeframe": data.get("timeframe", timeframe),
+        "points": points,
+    }
 
 
 @app.post("/backtest")

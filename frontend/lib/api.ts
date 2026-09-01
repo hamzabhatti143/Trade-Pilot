@@ -4,6 +4,7 @@ import type {
   BacktestResult,
   DecisionLogResponse,
   PendingApproval,
+  PortfolioHistory,
   ScanResponse,
 } from "./types";
 
@@ -31,6 +32,10 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   account: () => req<Account>("/account"),
+  portfolioHistory: (period = "1M", timeframe = "1D") =>
+    req<PortfolioHistory>(
+      `/portfolio/history?period=${period}&timeframe=${timeframe}`,
+    ),
   getWatchlist: () => req<{ symbols: string[] }>("/watchlist"),
   setWatchlist: (symbols: string[]) =>
     req<{ symbols: string[] }>("/watchlist", {

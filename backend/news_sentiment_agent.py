@@ -25,6 +25,8 @@ _SYSTEM_PROMPT = (
     "tools to fetch recent news articles for the requested stock symbol. Assess "
     "overall market sentiment based ONLY on the headlines and summaries you "
     "actually retrieve.\n\n"
+    "Be economical: make a SINGLE news call for a handful of recent items "
+    "(about 5), then answer. Do not make repeated tool calls.\n\n"
     "When finished, respond with ONLY a single JSON object (no prose, no "
     "markdown code fences) with exactly these keys:\n"
     '  "symbol": the ticker (string)\n'
@@ -52,8 +54,9 @@ def analyze_news(symbol: str, model: str = DEFAULT_MODEL) -> dict:
 
     try:
         user = (
-            f"Fetch and analyze recent news for {symbol} (roughly the last 1-2 "
-            f"weeks). Summarize the overall sentiment and score it."
+            f"In a single news call, fetch about 5 recent items for {symbol} "
+            f"(limit=5, roughly the last 1-2 weeks). Summarize the overall "
+            f"sentiment and score it."
         )
         text = run_mcp_agent_sync(
             _SYSTEM_PROMPT,

@@ -1,0 +1,213 @@
+========================================================================
+ TRADEPILOT AI — SUBMISSION KIT
+ Video script + how to record + lablab project-page content
+========================================================================
+
+Project: TradePilot AI
+Repo:    https://github.com/hamzabhatti143/Trade-Pilot
+Hackathon: Alpaca AI Trading Agents Hackathon (lablab.ai)
+
+Backend runs at:  http://localhost:8001
+Dashboard runs at: http://localhost:3001   (use "localhost", NOT 127.0.0.1)
+
+
+========================================================================
+ PART 1 — HOW TO RECORD / SHOW YOUR PROJECT IN THE VIDEO
+========================================================================
+
+RECORDING TOOL (pick one, both free):
+  - Xbox Game Bar: press  Win + G  -> click Record. Records screen + mic.
+  - OBS Studio (https://obsproject.com): better quality. Add a
+    "Display Capture" source + your mic, then Start Recording.
+
+BEFORE YOU HIT RECORD (pre-flight checklist):
+  1. Start the backend:
+       cd backend
+       .venv/Scripts/python -m uvicorn main:app --port 8001
+  2. Start the frontend:
+       cd frontend
+       npm run dev   (it will use port 3001 in your setup)
+  3. Open TWO browser tabs:
+       Tab A: http://localhost:3001              (the dashboard)
+       Tab B: https://app.alpaca.markets  ->  switch to PAPER  ->  Orders
+              (so you can show that REAL paper orders were placed)
+  4. Optional clean slate: cancel old test orders first:
+       bin/alpaca.exe order cancel-all
+  5. Zoom the browser to ~110-125% (Ctrl and +) so text is readable.
+  6. Note: the US market may be CLOSED -> orders show status "accepted"
+     (queued), not "filled". Say this out loud so it's clear it's working.
+
+WHAT TO ACTUALLY SHOW ON SCREEN (in order):
+  A. The GitHub repo README (architecture diagram) — 10 seconds.
+  B. The dashboard top-to-bottom: Portfolio, Watchlist, Signals,
+     Approval Queue, Decision Log / Audit Trail.
+  C. Click "Scan Watchlist" in STOCKS mode -> watch new rows appear.
+  D. Flip the toggle to OPTIONS -> click "Scan Watchlist" again ->
+     show a bullish symbol becomes a CALL and a bearish one a PUT.
+  E. Switch to the Alpaca Orders tab -> show the real orders.
+  F. Run one Backtest (bottom of the dashboard).
+
+PRO TIPS:
+  - A live scan takes ~30-60s per symbol (the agents call the LLM + MCP).
+    To avoid dead air: run one scan BEFORE recording so rows already show,
+    then narrate over the existing results; or pause recording while it runs.
+  - Speak slowly and point your cursor at what you're describing.
+  - Keep it under the hackathon's maximum length (aim ~2.5-3 minutes).
+  - Record in 1080p if possible.
+
+
+========================================================================
+ PART 2 — VIDEO SCRIPT (~3 minutes, word-for-word narration)
+========================================================================
+
+[0:00 - 0:20]  INTRO  (show the dashboard)
+"Hi — this is TradePilot AI, my submission for the Alpaca AI Trading
+ Agents Hackathon. It's a team of autonomous AI agents that trade both
+ stocks AND options on Alpaca paper trading. The core idea: the AI
+ proposes trades, a deterministic risk engine decides, and every single
+ decision is logged and explainable."
+
+[0:20 - 0:45]  ARCHITECTURE  (show the README diagram on GitHub)
+"Under the hood there are four agents built on the OpenAI Agents SDK.
+ A market-analyst agent and a news-sentiment agent pull live data through
+ the Alpaca MCP server. A decision agent turns that into a proposal. Then
+ a pure-Python risk engine approves or rejects it. Approved trades are
+ executed through the Alpaca CLI — so the project uses all three Alpaca
+ surfaces: the Trading API, the MCP server, and the CLI."
+
+[0:45 - 1:15]  DASHBOARD TOUR  (scroll the dashboard slowly)
+"Here's the dashboard. At the top, the portfolio overview — equity,
+ buying power, and positions straight from my live paper account. Below
+ that is the watchlist, the signals panel showing the latest decision per
+ symbol, an approval queue for human-in-the-loop mode, and a full
+ audit-trail timeline that's persisted in Postgres."
+
+[1:15 - 2:00]  LIVE STOCK SCAN  (Stocks toggle -> click Scan Watchlist)
+"Let me run a scan in Stocks mode. The agents analyze each symbol...
+ and here come the results in the audit log. Notice this one — AAPL came
+ back HOLD because the news-sentiment agent found negative news, and the
+ decision agent held. That shows the news genuinely changes the outcome.
+ MSFT and NVDA came back BUY, passed the risk engine, and placed bracket
+ orders with a stop-loss and take-profit."
+
+[2:00 - 2:40]  OPTIONS  (flip toggle to Options -> click Scan Watchlist)
+"Now the key part for this hackathon — options. I switch to Options mode
+ and scan again. The same directional view is now expressed as an option:
+ a bullish view becomes a long CALL, and a bearish view becomes a long
+ PUT. It reads the real Alpaca option chain, picks a near-the-money
+ contract a few weeks out, sizes the number of contracts within the risk
+ budget, and places the order through the CLI. Here — TSLA was bearish, so
+ it bought a PUT; MSFT and NVDA were bullish, so they bought CALLs."
+  (Switch to the Alpaca Orders tab)
+"And here are those exact orders live on my Alpaca paper account."
+
+[2:40 - 3:00]  RISK ENGINE + BACKTEST + CLOSE
+"The risk engine is the guardrail — earlier it rejected a proposal that
+ was 32% of equity, over the 5% limit. And there's a read-only backtest
+ that replays the strategy on historical data and reports total return,
+ win rate, and max drawdown."
+  (Run one backtest, then show the numbers)
+"That's TradePilot AI — explainable, risk-managed, autonomous trading of
+ stocks and options on Alpaca. Thanks for watching."
+
+
+========================================================================
+ PART 3 — LABLAB PROJECT PAGE CONTENT (copy/paste into the fields)
+========================================================================
+
+--- PROJECT TITLE ---
+TradePilot AI
+
+--- SHORT TAGLINE / SUMMARY (1-2 sentences) ---
+Autonomous, explainable AI trading agents on Alpaca that trade stocks and
+options. The AI proposes, a deterministic risk engine decides, and every
+step is logged in a full audit trail.
+
+--- THE PROBLEM ---
+Most "AI trading bots" are black boxes: you can't see why a trade was made,
+there's no hard risk control, and the LLM can place reckless orders. For
+real use — and for options especially — you need transparency and guardrails.
+
+--- THE SOLUTION ---
+TradePilot AI separates judgment from control. A multi-agent pipeline
+produces a trade proposal WITH a plain-English rationale; a separate,
+deterministic (non-AI) risk engine has the final say on every order; and a
+timestamped audit log records the proposal, the risk verdict + reason, and
+the execution result. It trades equities (bracket orders) and options
+(long calls for bullish views, long puts for bearish views), all on Alpaca
+paper trading.
+
+--- HOW IT WORKS (pipeline) ---
+1. Market Analyst agent — fetches price/volume/volatility via the Alpaca
+   MCP server; summarizes trend, momentum, and levels.
+2. News Sentiment agent — fetches recent news via MCP; scores sentiment
+   from -1 to 1.
+3. Decision agent — combines both + account state into a structured
+   proposal with a reasoning field for explainability.
+4. Risk engine (deterministic, pytest-covered) — enforces max position
+   size, daily-loss limit, trades/day, concentration, duplicate protection,
+   and required stop/target. Approves or rejects.
+5. Execution via Alpaca CLI — stocks as bracket orders (entry + stop +
+   target, legs anchored to the live price); options as single-leg long
+   calls/puts, near-the-money, sized to the risk budget.
+6. Audit trail in Postgres, surfaced on a Next.js dashboard. Optional
+   human-in-the-loop approval queue.
+Plus a read-only backtester (total return, win rate, max drawdown) that
+never touches the live execution path.
+
+--- HOW WE USED ALPACA (all three surfaces) ---
+- Trading API: account, orders, and market + options data (REST).
+- MCP server: the AI agents fetch data through alpacahq/alpaca-mcp-server,
+  restricted to a READ-ONLY tool allowlist (the agents can never see
+  order-placement tools).
+- CLI: order execution (alpaca order submit), account, and options chain.
+
+--- TECH STACK ---
+OpenAI Agents SDK (gpt-4o-mini) · Alpaca MCP server + CLI + Trading API ·
+FastAPI + Uvicorn · deterministic Python risk engine (pytest) ·
+SQLAlchemy + Postgres (Neon) · Next.js (App Router) + Tailwind + Recharts.
+
+--- KEY FEATURES (bullet list) ---
+- Multi-agent stock AND options trading (mandatory options requirement met).
+- Deterministic risk engine that overrides the AI (safety-first).
+- Full explainability: reasoning + risk reason + execution logged per trade.
+- Human-in-the-loop approval mode.
+- Read-only backtesting with real Alpaca history.
+- Clean dashboard: portfolio, signals, approvals, audit timeline, backtest.
+
+--- WHAT'S NEXT (future work) ---
+Multi-leg option strategies (spreads, hedges, portfolio overlays),
+options greeks-based sizing, scheduled autonomous runs, and richer
+portfolio analytics.
+
+--- LINKS TO PROVIDE ON THE SUBMISSION ---
+- GitHub repo: https://github.com/hamzabhatti143/Trade-Pilot
+- Demo video: <paste your uploaded video link (YouTube/Loom) here>
+- (Optional) live demo / screenshots.
+
+
+========================================================================
+ PART 4 — TYPICAL LABLAB SUBMISSION REQUIREMENTS (double-check on the site)
+========================================================================
+NOTE: The exact fields are on the lablab submission form — verify there.
+Standard lablab submissions usually require:
+  [ ] Project title + summary
+  [ ] Detailed description (use Part 3 above)
+  [ ] Tech stack / tools used
+  [ ] Public GitHub repository link
+  [ ] Demo video (record with Part 1 + Part 2; upload to YouTube/Loom,
+      set to public/unlisted, paste the link)
+  [ ] Cover image / thumbnail (optional but recommended)
+  [ ] Team members / presenter
+  [ ] Category/track (options: alpha / volatility / hedging / overlays)
+
+HACKATHON-SPECIFIC MUST-HAVES (from the rules):
+  [x] Uses Alpaca Trading API + MCP server + CLI
+  [x] Runs in PAPER trading (real data, simulated funds)
+  [x] Strategy incorporates OPTIONS trading
+  [ ] A NEW DEDICATED Alpaca paper trading account for the final submission
+      (confirm your account qualifies, or create a fresh one)
+
+========================================================================
+ END
+========================================================================

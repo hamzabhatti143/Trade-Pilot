@@ -42,6 +42,9 @@ _SYSTEM_PROMPT = (
     "tools to fetch recent price, volume, and volatility information for the "
     "requested stock symbol. Base your analysis ONLY on data you actually "
     "retrieve from the tools.\n\n"
+    "Be economical with tool calls: make the FEWEST calls needed (ideally one "
+    "bars call, plus at most the latest quote). Do not re-fetch data you already "
+    "have. Once you have enough to judge trend and volatility, answer.\n\n"
     "When finished, respond with ONLY a single JSON object (no prose, no "
     "markdown code fences) with exactly these keys:\n"
     '  "symbol": the ticker (string)\n'
@@ -74,9 +77,10 @@ def analyze_market(symbol: str, model: str = DEFAULT_MODEL) -> dict:
 
     try:
         user = (
-            f"Analyze the recent technical picture for {symbol}. Fetch recent "
-            f"daily bars (roughly the last 1-3 months) and the latest quote if "
-            f"available, then assess trend, momentum, and volatility."
+            f"Analyze the recent technical picture for {symbol}. In a SINGLE "
+            f"bars call fetch about the last 30 daily bars (limit=30), and only "
+            f"if useful the latest quote, then assess trend, momentum, and "
+            f"volatility. Keep tool usage minimal."
         )
         text = run_mcp_agent_sync(
             _SYSTEM_PROMPT, user, allowed_tools=_MARKET_TOOLS, model=model

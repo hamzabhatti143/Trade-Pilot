@@ -7,7 +7,7 @@ paper-trading MCP connection and prints the structured output.
 This is a manual verification script (run it directly), NOT a pytest unit test —
 it needs real credentials and network access:
   * ALPACA_API_KEY / ALPACA_SECRET_KEY  -> for the Alpaca MCP server
-  * ANTHROPIC_API_KEY                    -> for Claude reasoning
+  * OPENAI_API_KEY                    -> for Openai reasoning
 
 It loads backend/.env automatically, so once that file is populated you can run:
     ./.venv/Scripts/python.exe test_agents.py           # AAPL
@@ -22,7 +22,7 @@ import os
 import sys
 from pathlib import Path
 
-# Load backend/.env so ALPACA_* and ANTHROPIC_API_KEY are available to both this
+# Load backend/.env so ALPACA_* and OPENAI_API_KEY are available to both this
 # process and the MCP server subprocess (which inherits our environment).
 try:
     from dotenv import load_dotenv
@@ -40,7 +40,7 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(messag
 def _preflight() -> bool:
     """Warn about missing credentials but still run (agents degrade gracefully)."""
     ok = True
-    for var in ("ALPACA_API_KEY", "ALPACA_SECRET_KEY", "ANTHROPIC_API_KEY"):
+    for var in ("ALPACA_API_KEY", "ALPACA_SECRET_KEY", "OPENAI_API_KEY"):
         if not os.getenv(var):
             print(f"  [warn] {var} is not set — live data/reasoning will be unavailable")
             ok = False

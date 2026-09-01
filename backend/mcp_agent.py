@@ -35,6 +35,21 @@ logger = logging.getLogger("tradepilot.mcp_agent")
 # Model is configurable; default to a fast, inexpensive OpenAI model.
 DEFAULT_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 
+
+def _env_int(name: str, default: int) -> int:
+    """Read a small positive int knob from the environment (token-budget tuning)."""
+    try:
+        return max(1, int(os.getenv(name, str(default))))
+    except (TypeError, ValueError):
+        return default
+
+
+# Turn caps bound how many tool-calling round-trips an agent may make. Each extra
+# turn re-sends the full (growing) conversation to the model, so keeping these
+# low is the single biggest lever on token spend. Overridable via env.
+MCP_MAX_TURNS = _env_int("AGENT_MCP_MAX_TURNS", 4)
+LLM_MAX_TURNS = _env_int("AGENT_LLM_MAX_TURNS", 2)
+
 # Disable the SDK's tracing exporter (it would otherwise POST traces to OpenAI
 # and emit warnings). Safe no-op if the symbol is unavailable.
 try:  # pragma: no cover - best effort
@@ -139,7 +154,7 @@ def run_mcp_agent_sync(
     instructions: str,
     user_input: str,
     allowed_tools: Optional[Sequence[str]] = None,
-    max_turns: int = 8,
+    max_turns: int = MCP_MAX_TURNS,
     model: str = DEFAULT_MODEL,
 ) -> Optional[str]:
     """Run an OpenAI agent that has access to the (allowlisted) Alpaca MCP tools.
@@ -160,7 +175,7 @@ def run_mcp_agent_sync(
 def run_llm_sync(
     instructions: str,
     user_input: str,
-    max_turns: int = 3,
+    max_turns: int = LLM_MAX_TURNS,
     model: str = DEFAULT_MODEL,
 ) -> Optional[str]:
     """Single tool-less OpenAI agent call — for agents that reason over supplied

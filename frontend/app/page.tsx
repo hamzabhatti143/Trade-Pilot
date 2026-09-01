@@ -3,7 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, RefreshCw, Search, TrendingUp } from "lucide-react";
 import { api, API_BASE } from "@/lib/api";
-import type { Account, DecisionLogItem, PendingApproval } from "@/lib/types";
+import type {
+  Account,
+  DecisionLogItem,
+  PendingApproval,
+  PortfolioHistory,
+} from "@/lib/types";
 import { PortfolioOverview } from "@/components/PortfolioOverview";
 import { WatchlistPanel } from "@/components/WatchlistPanel";
 import { SignalPanel } from "@/components/SignalPanel";
@@ -14,6 +19,7 @@ import { Spinner } from "@/components/ui";
 
 export default function Dashboard() {
   const [account, setAccount] = useState<Account | null>(null);
+  const [history, setHistory] = useState<PortfolioHistory | null>(null);
   const [watchlist, setWatchlist] = useState<string[]>([]);
   const [log, setLog] = useState<DecisionLogItem[]>([]);
   const [logTotal, setLogTotal] = useState(0);
@@ -28,11 +34,12 @@ export default function Dashboard() {
   const [error, setError] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
-    const [acc, wl, dl, pend] = await Promise.allSettled([
+    const [acc, wl, dl, pend, hist] = await Promise.allSettled([
       api.account(),
       api.getWatchlist(),
       api.decisionsLog(100, 0),
       api.pending(),
+      api.portfolioHistory(),
     ]);
 
     const anyOk = [acc, wl, dl, pend].some((r) => r.status === "fulfilled");
@@ -40,6 +47,7 @@ export default function Dashboard() {
     setError(anyOk ? null : `Cannot reach backend at ${API_BASE}. Is uvicorn running?`);
 
     if (acc.status === "fulfilled") setAccount(acc.value);
+    if (hist.status === "fulfilled") setHistory(hist.value);
     if (wl.status === "fulfilled") setWatchlist(wl.value.symbols);
     if (dl.status === "fulfilled") {
       setLog(dl.value.items);
@@ -170,7 +178,7 @@ export default function Dashboard() {
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <div className="space-y-4 lg:col-span-2">
-            <PortfolioOverview account={account} loading={loading} />
+            <PortfolioOverview account={account} loading={loading} history={history} />
             <SignalPanel items={log} />
           </div>
           <div className="space-y-4">

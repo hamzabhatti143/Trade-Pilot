@@ -1,7 +1,7 @@
 "use client";
 
 import { Wallet } from "lucide-react";
-import type { Account } from "@/lib/types";
+import type { Account, PortfolioHistory } from "@/lib/types";
 import { num, usd } from "@/lib/format";
 import { Badge, Card, EmptyState } from "./ui";
 import { PnlChart } from "./PnlChart";
@@ -34,9 +34,11 @@ function Stat({
 export function PortfolioOverview({
   account,
   loading,
+  history,
 }: {
   account: Account | null;
   loading: boolean;
+  history?: PortfolioHistory | null;
 }) {
   const positions = account?.positions ?? [];
   const totalPnl = positions.reduce((s, p) => s + (num(p.unrealized_pl) ?? 0), 0);
@@ -71,7 +73,7 @@ export function PortfolioOverview({
           </div>
 
           <div className="mt-4">
-            <PnlChart positions={positions} />
+            <PnlChart positions={positions} history={history} />
           </div>
 
           <div className="mt-4">

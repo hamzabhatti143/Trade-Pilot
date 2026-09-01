@@ -24,6 +24,21 @@ export interface Account {
   error?: unknown;
 }
 
+export interface PortfolioHistoryPoint {
+  t: string;
+  equity: number;
+  pnl: number | null;
+}
+
+export interface PortfolioHistory {
+  available: boolean;
+  base_value?: number | null;
+  period?: string;
+  timeframe?: string;
+  points: PortfolioHistoryPoint[];
+  error?: unknown;
+}
+
 export interface DecisionLogItem {
   id: number;
   timestamp: string;
